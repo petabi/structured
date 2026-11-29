@@ -84,6 +84,7 @@ jobs:
         globs: |
           **/*.md
           !CHANGELOG.md
+          !target/**
 
   test:
     runs-on: ${{ matrix.os }}
