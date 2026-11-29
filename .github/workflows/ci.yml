@@ -75,6 +75,9 @@ jobs:
       run: |
         cargo check --no-default-features
         cargo check --all-features
+    - name: Build documentation
+      if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
+      run: cargo doc --no-deps
     - name: markdownlint
       uses: DavidAnson/markdownlint-cli2-action@v25
       with:
