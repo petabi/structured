@@ -66,22 +66,31 @@ jobs:
         save-if: ${{ github.ref == 'refs/heads/main' }}
     - name: Check formatting
       if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
-      run: cargo fmt -- --check
+      run: cargo fmt -- --check --config group_imports=StdExternalCrate
     - name: Clippy
       if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
       run: cargo clippy --tests -- -D warnings
+    - name: Feature matrix
+      if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
+      run: |
+        cargo check --no-default-features
+        cargo check --all-features
+    - name: Build documentation
+      if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
+      run: cargo doc --no-deps
     - name: markdownlint
-      uses: DavidAnson/markdownlint-cli2-action@v24
+      uses: DavidAnson/markdownlint-cli2-action@v25
       with:
         globs: |
           **/*.md
           !CHANGELOG.md
+          !target/**
 
   test:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macOS-latest]
+        os: [ubuntu-latest, macOS-latest, windows-latest]
     steps:
     - uses: actions/checkout@v6
       with:
@@ -137,6 +146,13 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
+    # Codecov authenticates with an OIDC token instead of a stored secret, so
+    # Dependabot pull requests can upload without a separate Dependabot secret.
+    # Fork pull requests get no ID token; the action falls back to their
+    # prefixed tokenless upload.
+    permissions:
+      contents: read
+      id-token: write
     steps:
     - uses: actions/checkout@v6
       with:
@@ -167,9 +183,8 @@ jobs:
       run: cargo llvm-cov --all-features --workspace --lcov --output-path lcov.info
     - name: Update coverage to Codecov
       if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
-      uses: codecov/codecov-action@v4
-      env:
-        CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      uses: codecov/codecov-action@v7
       with:
         files: lcov.info
         fail_ci_if_error: true
+        use_oidc: true
