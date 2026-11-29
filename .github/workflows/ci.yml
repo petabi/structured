@@ -40,7 +40,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         # Full history so the base and head commits are present for the skip
         # decision. A reusable call checks out one commit and always runs the
@@ -92,7 +92,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macOS-latest, windows-latest]
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         fetch-depth: ${{ inputs.ref != '' && 1 || 0 }}
         ref: ${{ inputs.ref || github.sha }}
@@ -121,7 +121,7 @@ jobs:
   msrv:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         fetch-depth: ${{ inputs.ref != '' && 1 || 0 }}
         ref: ${{ inputs.ref || github.sha }}
@@ -154,7 +154,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         fetch-depth: ${{ inputs.ref != '' && 1 || 0 }}
         ref: ${{ inputs.ref || github.sha }}
