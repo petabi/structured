@@ -5,6 +5,14 @@ file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.1](https://github.com/petabi/structured/compare/0.18.0...0.18.1) - 2026-11-29
+
+### Other
+
+- install the MSRV compiler via the toolchain input ([#195](https://github.com/petabi/structured/pull/195))
+- *(deps)* bump actions/checkout from 6 to 7 ([#193](https://github.com/petabi/structured/pull/193))
+- improve workflow ([#191](https://github.com/petabi/structured/pull/191))
+
 ## [0.18.0](https://github.com/petabi/structured/compare/0.17.0...0.18.0) - 2026-11-22
 
 ### Changed
