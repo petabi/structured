@@ -131,9 +131,14 @@ jobs:
       uses: ./.github/actions/cargo-gate
       with:
         call-ref: ${{ inputs.ref }}
+    # @master is the action. The toolchain input is the MSRV compiler.
+    # A version ref such as @1.88 names the compiler, and Dependabot
+    # opens an upgrade pull request for it.
     - name: Install Rust
       if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
-      uses: dtolnay/rust-toolchain@1.88
+      uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: "1.88"
     - name: Cache Rust
       if: ${{ !cancelled() && steps.gate.outputs.cargo == 'true' && steps.gate.conclusion == 'success' }}
       uses: Swatinem/rust-cache@v2
