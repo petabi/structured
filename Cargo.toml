@@ -31,7 +31,7 @@ strum_macros = "0.28"
 
 [dev-dependencies]
 ahash = "0.8"
-itertools = "0.15"
+itertools = "0.16"
 serde_test = "1.0"
 
 [lints.clippy]
