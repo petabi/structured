@@ -5,6 +5,17 @@ file is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and
 this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.1](https://github.com/petabi/structured/compare/0.18.0...0.18.1) - 2026-12-17
+
+### Other
+
+- *(deps)* update itertools requirement from 0.15 to 0.16 ([#199](https://github.com/petabi/structured/pull/199))
+- *(deps)* bump release-plz/action from 0.5.148 to 0.5.149 ([#198](https://github.com/petabi/structured/pull/198))
+- *(github-actions)* use pull_request for title and changelog checks ([#197](https://github.com/petabi/structured/pull/197))
+- install the MSRV compiler via the toolchain input ([#195](https://github.com/petabi/structured/pull/195))
+- *(deps)* bump actions/checkout from 6 to 7 ([#193](https://github.com/petabi/structured/pull/193))
+- improve workflow ([#191](https://github.com/petabi/structured/pull/191))
+
 ## [0.18.0](https://github.com/petabi/structured/compare/0.17.0...0.18.0) - 2026-11-22
 
 ### Changed
