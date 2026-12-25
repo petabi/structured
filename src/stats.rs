@@ -214,11 +214,25 @@ impl NLargestCount {
         self.number_of_elements
     }
 
+    /// Returns the most frequent values with their counts.
+    ///
+    /// In a result of [`Table::statistics`](crate::Table::statistics), the most
+    /// frequent values come first, and equally frequent ones are listed from the
+    /// smallest to the largest. The list is cut in that order, so the same rows
+    /// always give the same list. Values of an enum column are compared by their
+    /// number, not by their name.
+    ///
+    /// A list given to [`new`](Self::new) is returned as it is, in any order.
     #[must_use]
     pub fn top_n(&self) -> &Vec<ElementCount> {
         &self.top_n
     }
 
+    /// Returns the most frequent value.
+    ///
+    /// In a result of [`Table::statistics`](crate::Table::statistics), this is
+    /// the first value of [`top_n`](Self::top_n). A value given to
+    /// [`new`](Self::new) is returned as it is, whatever the list holds.
     #[must_use]
     pub fn mode(&self) -> Option<&Element> {
         self.mode.as_ref()
@@ -568,7 +582,7 @@ pub(crate) fn convert_time_intervals(
 fn count_sort<I>(iter: I) -> Vec<(I::Item, usize)>
 where
     I: Iterator,
-    I::Item: Clone + Eq + Hash,
+    I::Item: Clone + Hash + Ord,
 {
     let mut count: HashMap<I::Item, usize> = HashMap::new();
     for v in iter {
@@ -579,8 +593,12 @@ where
     for (k, v) in &count {
         top_n.push(((*k).clone(), *v));
     }
-    top_n.sort_unstable_by_key(|a| std::cmp::Reverse(a.1));
+    top_n.sort_unstable_by(by_count_then_value);
     top_n
+}
+
+fn by_count_then_value<T: Ord>(a: &(T, usize), b: &(T, usize)) -> std::cmp::Ordering {
+    b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))
 }
 
 fn top_n_f64<I>(iter: I, precision: f64, number_of_top_n: u32) -> (usize, Vec<ElementCount>)
@@ -599,7 +617,7 @@ where
         .into_iter()
         .collect();
 
-    freqs.sort_unstable_by_key(|a| std::cmp::Reverse(a.1));
+    freqs.sort_unstable_by(by_count_then_value);
 
     (
         freqs.len(),
@@ -640,7 +658,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use arrow::datatypes::Int64Type;
+    use std::sync::Arc;
+
+    use arrow::array::{Array, BinaryArray, StringArray};
     use jiff::civil::date;
 
     use super::*;
@@ -652,6 +672,115 @@ mod tests {
         let description = describe(&column, &[0, 1, 2], ColumnType::Int64);
         assert_eq!(description.mean(), Some(2.0));
         assert_eq!(description.std_deviation(), Some((2.0_f64 / 3.0).sqrt()));
+    }
+
+    fn assert_top_n(counts: &NLargestCount, distinct: usize, expected: &[(Element, usize)]) {
+        assert_eq!(counts.number_of_elements(), distinct);
+        let top_n = counts
+            .top_n()
+            .iter()
+            .map(|c| (c.value.clone(), c.count))
+            .collect::<Vec<_>>();
+        assert_eq!(top_n, expected);
+        assert_eq!(counts.mode(), expected.first().map(|(value, _)| value));
+    }
+
+    #[test]
+    fn equally_frequent_integers_are_listed_from_the_smallest() {
+        let values = (-50..50).rev().chain([7]).collect::<Vec<i64>>();
+        let rows = (0..values.len()).collect::<Vec<_>>();
+        let column = Column::try_from_slice::<Int64Type>(&values).unwrap();
+        assert_top_n(
+            &n_largest_count(&column, &rows, ColumnType::Int64, 4),
+            100,
+            &[
+                (Element::Int(7), 2),
+                (Element::Int(-50), 1),
+                (Element::Int(-49), 1),
+                (Element::Int(-48), 1),
+            ],
+        );
+    }
+
+    #[test]
+    fn equally_frequent_enum_values_are_listed_by_number() {
+        let values = (0..100).rev().collect::<Vec<u64>>();
+        let rows = (0..values.len()).collect::<Vec<_>>();
+        let column = Column::try_from_slice::<UInt64Type>(&values).unwrap();
+        // The names sort in the opposite order of the numbers.
+        let names = (0..100)
+            .map(|n| (n, vec![format!("e{:02}", 99 - n)]))
+            .collect();
+        assert_top_n(
+            &n_largest_count_enum(&column, &rows, &names, 3),
+            100,
+            &[
+                (Element::Enum("e99".to_string()), 1),
+                (Element::Enum("e98".to_string()), 1),
+                (Element::Enum("e97".to_string()), 1),
+            ],
+        );
+    }
+
+    #[test]
+    fn equally_frequent_texts_and_bytes_are_listed_byte_by_byte() {
+        let texts = ["b", "a", "é", "ab", "B", ""];
+        let rows = (0..texts.len()).collect::<Vec<_>>();
+        let sorted = ["", "B", "a", "ab", "b", "é"];
+
+        let column = Column::from(Arc::new(StringArray::from(texts.to_vec())) as Arc<dyn Array>);
+        assert_top_n(
+            &n_largest_count(&column, &rows, ColumnType::Utf8, 6),
+            6,
+            &sorted.map(|text| (Element::Text(text.to_string()), 1)),
+        );
+
+        let bytes = texts.map(str::as_bytes).to_vec();
+        let column = Column::from(Arc::new(BinaryArray::from(bytes)) as Arc<dyn Array>);
+        assert_top_n(
+            &n_largest_count(&column, &rows, ColumnType::Binary, 6),
+            6,
+            &sorted.map(|text| (Element::Binary(text.as_bytes().to_vec()), 1)),
+        );
+    }
+
+    #[test]
+    fn equally_frequent_addresses_are_listed_by_value() {
+        let values = (0..100_u32).rev().map(|n| n << 24).collect::<Vec<_>>();
+        let rows = (0..values.len()).collect::<Vec<_>>();
+        let column = Column::try_from_slice::<UInt32Type>(&values).unwrap();
+        assert_top_n(
+            &n_largest_count(&column, &rows, ColumnType::IpAddr, 3),
+            100,
+            &[0, 1, 2].map(|n| (Element::IpAddr(IpAddr::from([n, 0, 0, 0])), 1)),
+        );
+    }
+
+    #[test]
+    fn equally_frequent_floats_and_times_are_listed_from_the_smallest() {
+        let values = (-50..50).rev().map(f64::from).collect::<Vec<_>>();
+        let rows = (0..values.len()).collect::<Vec<_>>();
+        let column = Column::try_from_slice::<Float64Type>(&values).unwrap();
+        assert_top_n(
+            &n_largest_count_float64(&column, &rows, 3, 2),
+            100,
+            &[-50.0, -49.0, -48.0].map(|value| (Element::Float(value), 1)),
+        );
+
+        let days = (1..=20).rev().map(|day| date(2025, 1, day).at(0, 0, 0, 0));
+        let nanoseconds = days
+            .map(|day| {
+                let time = jiff::tz::TimeZone::UTC.to_timestamp(day).unwrap();
+                i64::try_from(time.as_nanosecond()).unwrap()
+            })
+            .collect::<Vec<_>>();
+        let rows = (0..nanoseconds.len()).collect::<Vec<_>>();
+        let column = Column::try_from_slice::<Int64Type>(&nanoseconds).unwrap();
+        assert_top_n(
+            &n_largest_count_datetime(&column, &rows, 3600, 2),
+            20,
+            &[1, 2].map(|day| (Element::DateTime(date(2025, 1, day).at(0, 0, 0, 0)), 1)),
+        );
     }
 
     #[test]
