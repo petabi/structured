@@ -214,20 +214,25 @@ impl NLargestCount {
         self.number_of_elements
     }
 
-    /// Returns the most frequent values with their counts, the most frequent ones
-    /// first.
+    /// Returns the most frequent values with their counts.
     ///
-    /// The statistics of a [`Table`](crate::Table) list equally frequent values
-    /// from the smallest to the largest, and cut the list in that order, so the
-    /// same rows always give the same list. Values of an enum column are
-    /// compared by their number, not by their name.
+    /// In a result of [`Table::statistics`](crate::Table::statistics), the most
+    /// frequent values come first, and equally frequent ones are listed from the
+    /// smallest to the largest. The list is cut in that order, so the same rows
+    /// always give the same list. Values of an enum column are compared by their
+    /// number, not by their name.
+    ///
+    /// A list given to [`new`](Self::new) is returned as it is, in any order.
     #[must_use]
     pub fn top_n(&self) -> &Vec<ElementCount> {
         &self.top_n
     }
 
-    /// Returns the most frequent value, which is the first of
-    /// [`top_n`](Self::top_n).
+    /// Returns the most frequent value.
+    ///
+    /// In a result of [`Table::statistics`](crate::Table::statistics), this is
+    /// the first value of [`top_n`](Self::top_n). A value given to
+    /// [`new`](Self::new) is returned as it is, whatever the list holds.
     #[must_use]
     pub fn mode(&self) -> Option<&Element> {
         self.mode.as_ref()
@@ -708,14 +713,17 @@ mod tests {
         let values = (0..100).rev().collect::<Vec<u64>>();
         let rows = (0..values.len()).collect::<Vec<_>>();
         let column = Column::try_from_slice::<UInt64Type>(&values).unwrap();
-        let names = (0..100).map(|n| (n, vec![format!("e{n}")])).collect();
+        // The names sort in the opposite order of the numbers.
+        let names = (0..100)
+            .map(|n| (n, vec![format!("e{:02}", 99 - n)]))
+            .collect();
         assert_top_n(
             &n_largest_count_enum(&column, &rows, &names, 3),
             100,
             &[
-                (Element::Enum("e0".to_string()), 1),
-                (Element::Enum("e1".to_string()), 1),
-                (Element::Enum("e2".to_string()), 1),
+                (Element::Enum("e99".to_string()), 1),
+                (Element::Enum("e98".to_string()), 1),
+                (Element::Enum("e97".to_string()), 1),
             ],
         );
     }
