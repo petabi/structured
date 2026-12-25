@@ -579,8 +579,6 @@ pub(crate) fn convert_time_intervals(
         .collect::<Vec<_>>()
 }
 
-/// Counts the values, and returns them with the most frequent ones first and
-/// equally frequent ones from the smallest to the largest.
 fn count_sort<I>(iter: I) -> Vec<(I::Item, usize)>
 where
     I: Iterator,
@@ -599,8 +597,6 @@ where
     top_n
 }
 
-/// Orders values with their counts: the most frequent first, and equally
-/// frequent ones from the smallest to the largest.
 fn by_count_then_value<T: Ord>(a: &(T, usize), b: &(T, usize)) -> std::cmp::Ordering {
     b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))
 }
@@ -678,7 +674,6 @@ mod tests {
         assert_eq!(description.std_deviation(), Some((2.0_f64 / 3.0).sqrt()));
     }
 
-    /// Asserts that `counts` lists the first of `expected`, each with its count.
     fn assert_top_n(counts: &NLargestCount, distinct: usize, expected: &[(Element, usize)]) {
         assert_eq!(counts.number_of_elements(), distinct);
         let top_n = counts
@@ -692,7 +687,6 @@ mod tests {
 
     #[test]
     fn equally_frequent_integers_are_listed_from_the_smallest() {
-        // 7 occurs twice, and each of -50..50 but 7 once.
         let values = (-50..50).rev().chain([7]).collect::<Vec<i64>>();
         let rows = (0..values.len()).collect::<Vec<_>>();
         let column = Column::try_from_slice::<Int64Type>(&values).unwrap();
